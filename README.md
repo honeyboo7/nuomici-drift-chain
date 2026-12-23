@@ -12,7 +12,10 @@ your line — you lock a BANANA instead. Release the drift to lock the
 previewed item and fire a burst that scales with your drift tier and chain
 length. Three numbered cards on the HUD always show the choice you are
 making: 1 INSIDE → BOOST, 2 OUTSIDE → SHIELD, 3 CHAIN 2+ → BANANA, with
-the card that will actually lock enlarged and marked ACTIVE.
+the card that will actually lock enlarged and marked ACTIVE. Hold a drift
+long enough and it charges Spark → Flame → Rainbow; from chain x3 the HUD
+slims to a focus view — cards, preview chip, speed/chain and minimap —
+and the camera eases back so the burst stays in frame.
 
 2 tracks (Sunset Coast, Neon Night Market) × forward/reverse = 4 layouts ·
 3 items × 3 drift tiers (Spark / Flame / Rainbow) = 9 item variants ·
