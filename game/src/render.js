@@ -360,7 +360,7 @@ function drawNameTags(ctx) {
 }
 
 function drawKart(ctx, x, y, u, racer, opts) {
-  const { angle = 0, drift = 0, tier = 1, boosting = false, animTime = 0, spin = 0, nameTag = false, hangingBanana = false } = opts;
+  const { angle = 0, drift = 0, tier = 1, boosting = false, animTime = 0, spin = 0, nameTag = false, previewType = null } = opts;
   if (u < 0.006) return;
   ctx.save();
   ctx.translate(x, y);
@@ -422,16 +422,65 @@ function drawKart(ctx, x, y, u, racer, opts) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText(String(racer.id + 1), 0, -320 * u);
   for (const side of [-1, 1]) {
-    ctx.fillStyle = '#8b90a5';
-    ctx.beginPath(); ctx.arc(side * 300 * u, -150 * u, 62 * u, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#26222f';
-    ctx.beginPath(); ctx.arc(side * 300 * u, -150 * u, 42 * u, 0, Math.PI * 2); ctx.fill();
-    if (boosting) {
+    if (previewType === 'boost') {
+      // BOOST preview pre-burn: a long, wide nozzle flame with a bright
+      // core and trailing sparks, splaying down-out from each exhaust.
+      // Deliberately much bigger than the plain exhaust cones / burst
+      // flame so "the item is already on the kart" reads at thumbnail
+      // size. Pure render of the preview state; lock logic untouched.
+      const flick = Math.sin(animTime * 31 + side * 2.4) * 46;
+      const tipX = side * (472 + flick * 0.4) * u, tipY = (292 + flick) * u;
+      const fg = ctx.createLinearGradient(0, -150 * u, 0, tipY);
+      fg.addColorStop(0, '#fff8d6'); fg.addColorStop(0.35, '#ffb347');
+      fg.addColorStop(0.75, '#ff6a2e'); fg.addColorStop(1, 'rgba(255,70,50,0)');
+      poly(ctx, [
+        [side * 300 * u - 58 * u, -150 * u], [side * 300 * u + 58 * u, -150 * u],
+        [side * 468 * u, 96 * u], [tipX, tipY], [side * 176 * u, 96 * u],
+      ], fg);
+      // flame tongue licking up the kart's flank, so the pre-burn reads
+      // even where the HUD panels cover the lower exhaust flame
+      const tg = ctx.createLinearGradient(0, -140 * u, 0, -560 * u);
+      tg.addColorStop(0, 'rgba(255,160,50,0.95)'); tg.addColorStop(1, 'rgba(255,90,40,0)');
+      poly(ctx, [
+        [side * 372 * u, -130 * u], [side * 512 * u, -250 * u],
+        [side * 548 * u, -545 * u], [side * 438 * u, -330 * u],
+      ], tg);
+      const cg = ctx.createLinearGradient(0, -150 * u, 0, 150 * u);
+      cg.addColorStop(0, '#ffffff'); cg.addColorStop(0.6, '#ffe98a'); cg.addColorStop(1, 'rgba(255,180,60,0)');
+      poly(ctx, [
+        [side * 300 * u - 30 * u, -150 * u], [side * 300 * u + 30 * u, -150 * u],
+        [side * 368 * u, 42 * u], [side * 404 * u, (168 + flick * 0.6) * u], [side * 238 * u, 42 * u],
+      ], cg);
+      // spark particles trailing out of the flame
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const t = 0.18 + hash(i * 7 + side * 3) * 0.62;
+        const sx = lerp(side * 300, side * 452, t) * u + (hash(i * 13 + side) - 0.5) * 90 * u;
+        const sy = lerp(-150, 292, t) * u;
+        ctx.strokeStyle = i % 2 ? '#ffd166' : '#fff3b0';
+        ctx.globalAlpha = 0.95 - t * 0.45;
+        ctx.lineWidth = Math.max(1.5, 17 * u);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(sx + side * 34 * u, sy + 62 * u);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    } else if (boosting) {
       const fl = (300 + Math.sin(animTime * 34 + side * 2) * 110) * u;
       const fg = ctx.createLinearGradient(0, -150 * u, 0, -150 * u + fl);
       fg.addColorStop(0, '#fff3b0'); fg.addColorStop(0.4, '#ff9f2e'); fg.addColorStop(1, 'rgba(255,80,60,0)');
       ctx.fillStyle = fg;
       poly(ctx, [[side * 300 * u - 52 * u, -140 * u], [side * 300 * u + 52 * u, -140 * u], [side * 300 * u, -140 * u + fl]], fg);
+    }
+    ctx.fillStyle = '#8b90a5';
+    ctx.beginPath(); ctx.arc(side * 300 * u, -150 * u, 62 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#26222f';
+    ctx.beginPath(); ctx.arc(side * 300 * u, -150 * u, 42 * u, 0, Math.PI * 2); ctx.fill();
+    if (previewType === 'boost') {
+      // white-hot nozzle throat so the flame clearly exits the exhaust
+      ctx.fillStyle = '#fff8d6';
+      ctx.beginPath(); ctx.arc(side * 300 * u, -150 * u, 30 * u, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -488,34 +537,63 @@ function drawKart(ctx, x, y, u, racer, opts) {
   // Banana preview hanging off the spoiler: the item that will lock is
   // already visible on the kart, not only on the card (pure render of the
   // existing preview state; lock logic untouched).
-  if (hangingBanana) {
+  if (previewType === 'banana') {
     const sway = Math.sin(animTime * 7) * 26 * u;
-    ctx.strokeStyle = '#e0a81e'; ctx.lineWidth = Math.max(1.5, 34 * u); ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(470 * u, -790 * u); ctx.lineTo(470 * u + sway, -705 * u); ctx.stroke();
-    ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = Math.max(2, 66 * u);
-    for (const a of [-0.85, -0.28, 0.3, 0.9]) {
-      ctx.beginPath();
-      ctx.moveTo(470 * u + sway, -705 * u);
-      ctx.quadraticCurveTo(470 * u + sway + Math.sin(a) * 135 * u, -545 * u,
-        470 * u + sway + Math.sin(a) * 235 * u, -655 * u);
-      ctx.stroke();
+    ctx.strokeStyle = '#e0a81e'; ctx.lineWidth = Math.max(1.5, 40 * u); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(470 * u, -790 * u); ctx.lineTo(470 * u + sway, -700 * u); ctx.stroke();
+    // dark-gold underlay first: a highlight outline so the enlarged peel
+    // separates from the sunset sky and the rival karts behind it
+    for (const [color, width] of [['#b97d0a', 104], ['#ffe14d', 80]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, width * u);
+      for (const a of [-0.8, -0.27, 0.27, 0.8]) {
+        ctx.beginPath();
+        ctx.moveTo(470 * u + sway, -700 * u);
+        ctx.quadraticCurveTo(470 * u + sway + Math.sin(a) * 150 * u, -438 * u,
+          470 * u + sway + Math.sin(a) * 272 * u, -640 * u);
+        ctx.stroke();
+      }
     }
-    ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = Math.max(1.2, 30 * u);
-    for (const a of [-0.28, 0.3]) {
+    ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = Math.max(1.2, 34 * u);
+    for (const a of [-0.27, 0.27]) {
       ctx.beginPath();
-      ctx.moveTo(470 * u + sway, -693 * u);
-      ctx.quadraticCurveTo(470 * u + sway + Math.sin(a) * 124 * u, -553 * u,
-        470 * u + sway + Math.sin(a) * 214 * u, -652 * u);
+      ctx.moveTo(470 * u + sway, -688 * u);
+      ctx.quadraticCurveTo(470 * u + sway + Math.sin(a) * 140 * u, -450 * u,
+        470 * u + sway + Math.sin(a) * 252 * u, -638 * u);
       ctx.stroke();
     }
   }
 
-  // shield bubble
+  // SHIELD preview: a dashed, still-forming bubble — visibly unfinished
+  // next to a rival's solid active shield, so preview vs active reads in
+  // one frame. Pure render of the preview state.
+  if (previewType === 'shield') {
+    const pulse = 1 + Math.sin(animTime * 6) * 0.015;
+    ctx.fillStyle = 'rgba(110,220,255,0.07)';
+    ctx.beginPath(); ctx.ellipse(0, -560 * u, 624 * u * pulse, 588 * u * pulse, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(140,232,255,0.92)';
+    ctx.lineWidth = Math.max(2, 27 * u);
+    ctx.setLineDash([38 * u, 30 * u]);
+    ctx.lineDashOffset = -animTime * 130 * u;
+    ctx.beginPath(); ctx.ellipse(0, -560 * u, 624 * u * pulse, 588 * u * pulse, 0, -2.75, 2.45); ctx.stroke();
+    ctx.setLineDash([]);
+    // brighter forming arc sweeping the top, plus node sparks on the rim
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = Math.max(1.5, 17 * u);
+    ctx.beginPath(); ctx.ellipse(0, -560 * u, 624 * u * pulse, 588 * u * pulse, 0, -2.35, -1.15); ctx.stroke();
+    ctx.fillStyle = '#c9f4ff';
+    for (let i = 0; i < 8; i++) {
+      const a = -2.6 + i * 0.72 + Math.sin(animTime * 4 + i) * 0.04;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 624 * u * pulse, -560 * u + Math.sin(a) * 588 * u * pulse, 19 * u, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // shield bubble (active: solid rim, fuller fill — the contrast above)
   if (racer.shield > 0) {
     const pulse = 1 + Math.sin(animTime * 5) * 0.02;
-    ctx.fillStyle = 'rgba(110,220,255,0.16)';
+    ctx.fillStyle = 'rgba(110,220,255,0.20)';
     ctx.beginPath(); ctx.ellipse(0, -560 * u, 680 * u * pulse, 640 * u * pulse, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(150,235,255,0.85)'; ctx.lineWidth = Math.max(1.5, 26 * u);
+    ctx.strokeStyle = 'rgba(150,235,255,0.95)'; ctx.lineWidth = Math.max(1.5, 36 * u);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = Math.max(1.2, 18 * u);
     ctx.beginPath(); ctx.ellipse(0, -560 * u, 640 * u * pulse, 600 * u * pulse, 0, -2.2, -1.2); ctx.stroke();
@@ -816,7 +894,7 @@ export function renderScene(ctx, state, view) {
     tier: preview ? preview.tier : 1,
     boosting: me.boost > 0 || p.burst > 0,
     animTime, spin: me.spin, nameTag: pull > 0.5,
-    hangingBanana: !!preview && preview.type === 'banana',
+    previewType: preview ? preview.type : null,
   });
   drawNameTags(ctx);
 
@@ -936,21 +1014,36 @@ const minimapCache = new WeakMap();
 function trackOutline(track) {
   let pts = minimapCache.get(track);
   if (pts) return pts;
-  // Pseudo-3D segments don't close geometrically, so the ring's radius is
-  // driven by the real curve profile: tight bends pull the outline in,
-  // straights push it out. Angle = lap fraction, so racer dots sit at
-  // their true positions around the lap, FINISH at the top.
+  // Integrate heading from the real signed curve profile: a constant
+  // base turn closes the loop, each bend's sign/strength bends the
+  // outline into lobes (left-handers bulge one way, right-handers the
+  // other), so the minimap shows this track's actual shape instead of a
+  // generic blob. Closure error is distributed evenly; the outline is
+  // rotated so segment 0 (FINISH) sits at the top, and racer dots stay
+  // at their true lap positions along it.
   const n = track.segments.length;
-  const smooth = track.segments.map((seg, i) => {
-    let sum = 0;
-    for (let k = -24; k <= 24; k += 6) sum += Math.abs(track.segments[(i + k + n) % n].curve);
-    return sum / 9;
+  let heading = -Math.PI / 2, x = 0, y = 0;
+  const raw = track.segments.map((seg) => {
+    heading += (Math.PI * 2) / n + seg.curve * 0.0045;
+    x += Math.cos(heading); y += Math.sin(heading);
+    return [x, y];
   });
-  pts = track.segments.map((seg, i) => {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-    const r = 0.47 - Math.min(0.16, smooth[i] * 0.038);
-    return [0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r * 0.92];
+  const [ex, ey] = raw[n - 1];
+  pts = raw.map(([px, py], i) => [px - (ex * (i + 1)) / n, py - (ey * (i + 1)) / n]);
+  const cx = pts.reduce((a, p) => a + p[0], 0) / n;
+  const cy = pts.reduce((a, p) => a + p[1], 0) / n;
+  const rot = -Math.PI / 2 - Math.atan2(pts[0][1] - cy, pts[0][0] - cx);
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  pts = pts.map(([px, py]) => {
+    const dx = px - cx, dy = py - cy;
+    return [dx * cos - dy * sin, dx * sin + dy * cos];
   });
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const minX = Math.min(...xs), minY = Math.min(...ys);
+  const scale = 1 / Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY);
+  const offX = (1 - (Math.max(...xs) - minX) * scale) / 2;
+  const offY = (1 - (Math.max(...ys) - minY) * scale) / 2;
+  pts = pts.map(([px, py]) => [offX + (px - minX) * scale, offY + (py - minY) * scale]);
   minimapCache.set(track, pts);
   return pts;
 }
@@ -959,22 +1052,26 @@ function drawMinimap(ctx, state) {
   const size = 128; // <=10% of frame width
   const x = W - 22 - size, y = 124;
   panel(ctx, x, y, size, size, 0.72);
-  const pad = 15, inner = size - pad * 2;
+  const pad = 12, inner = size - pad * 2;
   const pts = trackOutline(state.track);
   const toPx = ([fx, fy]) => [x + pad + fx * inner, y + pad + fy * inner];
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 9;
+  // dark casing under a cream centreline: the outline shape stays crisp
+  // against the panel at screenshot size, same panel as before
+  ctx.strokeStyle = 'rgba(8,6,18,0.85)'; ctx.lineWidth = 9;
   ctx.beginPath();
   pts.forEach((p, i) => { const [qx, qy] = toPx(p); i ? ctx.lineTo(qx, qy) : ctx.moveTo(qx, qy); });
   ctx.closePath(); ctx.stroke();
-  ctx.strokeStyle = '#ffe9c9'; ctx.lineWidth = 4;
+  ctx.strokeStyle = '#ffe9c9'; ctx.lineWidth = 4.5;
   ctx.stroke();
-  // FINISH tick at segment 0
+  // FINISH tick at segment 0 (top of the outline): checkered bar
   const [fx, fy] = toPx(pts[0]);
   ctx.fillStyle = '#fff';
-  ctx.fillRect(fx - 7, fy - 2.5, 14, 5);
+  ctx.fillRect(fx - 9, fy - 3.5, 18, 7);
   ctx.fillStyle = '#221d30';
-  ctx.fillRect(fx - 7, fy - 2.5, 4.5, 5); ctx.fillRect(fx + 2.5, fy - 2.5, 4.5, 5);
+  ctx.fillRect(fx - 9, fy - 3.5, 4.5, 7); ctx.fillRect(fx, fy - 3.5, 4.5, 7);
+  ctx.strokeStyle = 'rgba(8,6,18,0.9)'; ctx.lineWidth = 1.2;
+  ctx.strokeRect(fx - 9, fy - 3.5, 18, 7);
   // every racer as a dot at its real track position; YOU ringed on top
   const dot = (r) => {
     const frac = (((r.dist % state.track.length) + state.track.length) % state.track.length) / state.track.length;
@@ -1137,7 +1234,8 @@ function drawCardFan(ctx, state, view) {
     // Single emphasis source: the card that will actually lock on release
     // (the chain-override BANANA card while chaining, otherwise the line
     // card) is enlarged, framed and tagged ACTIVE; the other two dim.
-    // No separate "your line" tag — it fought the highlighted card.
+    // On a line card the "YOUR LINE" tag returns — now it points at the
+    // same card ACTIVE does, so the two tags agree instead of fighting.
     const isPreview = preview && preview.type === card.item;
     const lift = isPreview ? 30 : 0;
     const scale = isPreview ? 1.16 : 1;
@@ -1166,6 +1264,18 @@ function drawCardFan(ctx, state, view) {
       ctx.fillStyle = item.color;
       ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'right';
       ctx.fillText('▶ ACTIVE', cardW / 2 - 13, -cardH / 2 + 28);
+      // YOUR LINE pill straddling the top edge of a line card: the line
+      // you are on and the card that will lock are the same thing here.
+      if (preview.via === 'inside' || preview.via === 'outside') {
+        const tag = preview.via === 'inside' ? '◄ YOUR LINE' : 'YOUR LINE ►';
+        ctx.font = '900 15px system-ui, sans-serif'; ctx.textAlign = 'center';
+        const tw = ctx.measureText(tag).width;
+        ctx.fillStyle = item.color;
+        rr(ctx, -tw / 2 - 12, -cardH / 2 - 15, tw + 24, 30, 15); ctx.fill();
+        ctx.fillStyle = '#1c1430'; ctx.textBaseline = 'middle';
+        ctx.fillText(tag, 0, -cardH / 2 + 1);
+        ctx.textBaseline = 'alphabetic';
+      }
     }
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff';
@@ -1247,7 +1357,7 @@ export function drawResults(ctx, state, view) {
   ctx.textAlign = 'center';
   ctx.font = '900 64px system-ui, sans-serif';
   ctx.fillStyle = pos === 1 ? '#ffe14d' : '#fff';
-  ctx.fillText(pos === 1 ? '🏆 YOU WIN!' : `FINISHED ${ordinal(pos).toUpperCase()}`, W / 2, 176);
+  ctx.fillText(pos === 1 ? '🏆 FINISHED 1ST' : `FINISHED ${ordinal(pos).toUpperCase()}`, W / 2, 176);
   ctx.font = '700 22px system-ui, sans-serif'; ctx.fillStyle = '#ffd9e8';
   ctx.fillText(`${state.track.def.name}${state.track.reverse ? ' Reverse' : ''} · your time ${formatTime(me.finishTime)}`, W / 2, 212);
 

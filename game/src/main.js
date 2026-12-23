@@ -3,7 +3,7 @@
 // scripted driving inputs run the real step(), so chain counts, preview
 // items, bursts and positions are produced by the engine, not painted on.
 
-import { createRace, step, playerOf, releaseDrift, MAX_SPEED } from './engine.js';
+import { createRace, step, playerOf, MAX_SPEED } from './engine.js';
 import { LAYOUTS } from './data.js';
 import { renderScene, drawHUD, drawTitle, drawResults, W, H } from './render.js';
 
@@ -109,21 +109,27 @@ function placeRivals(s, gaps) {
   }
 }
 
-function setupShot(n) {
+function setupShot(n, coverVariant = 'boost') {
   frozen = true;
   view.animTime = 2.35;
   if (n === 1) {
-    // Cover: Sunset Coast, LAP 2/3, chain x3 drift hugging the inside of
-    // the last bend, item-box row and finish arch ahead, two rivals in
-    // view offset so neither hides the boxes or the FINISH banner, 3/8.
+    // Cover: Sunset Coast, LAP 2/3, inside-line drift on the last bend,
+    // item-box row and finish arch ahead, two rivals in view offset so
+    // neither hides the boxes or the FINISH banner, 3/8. Two states on
+    // the identical layout skeleton (?shot=1&cover=banana for the other):
+    // boost = first drift of a chain, INSIDE -> BOOST Flame preview with
+    // exhaust pre-burn on the kart; banana = third linked drift, CHAIN
+    // x3 -> BANANA Flame with the peel hanging off the spoiler.
     const s = createRace('sunset-coast', false, 101);
     s.phase = 'racing';
     const me = playerOf(s);
     me.dist = s.track.length * 2 - 17070;
     me.x = -0.8; me.speed = MAX_SPEED * 0.94; me.lap = 2;
-    s.player.chain = 2; s.player.chainTimer = 2.0; // two drifts already linked
+    if (coverVariant === 'banana') {
+      s.player.chain = 2; s.player.chainTimer = 2.0; // two drifts already linked
+    }
     placeRivals(s, [[5200, 0.35], [2600, -0.15], [-3400, 0.4], [-7200, -0.4], [-11500, 0.1], [-16000, -0.2], [-21000, 0.45]]);
-    driveScripted(s, 1.15, -0.8, true); // third linked drift -> CHAIN x3, Flame charge
+    driveScripted(s, 1.15, -0.8, true); // Flame charge; chain x3 or x1 by variant
     placeRivals(s, [[1550, 0.5], [830, -0.3], [-3600, 0.42], [-7500, -0.38], [-11800, 0.12], [-16400, -0.2], [-21400, 0.45]]);
     me.item = null; me.lap = 2; s.time = 40.9;
     state = s; screen = 'race';
@@ -133,46 +139,51 @@ function setupShot(n) {
     s.countdown = 1.6; // displays "2"
     state = s; screen = 'race';
   } else if (n === 3) {
-    // LAP 3/3: chain banana just locked (burst flames), leader ahead
-    // shielded, their banana armed on the road. Position 2/8.
+    // LAP 3/3 preview-vs-active contrast frame: player on the OUTSIDE of
+    // a right-hander (apex band on the right, kart wide left) drifting
+    // with a SHIELD preview bubble still forming (dashed), leader ahead
+    // inside a solid active shield, their banana armed in the left
+    // foreground. Item slot empty, chain x1 charging toward a link —
+    // a chain x2 drift would preview BANANA by the override rule, so
+    // the shield preview honestly sits at x1. Position 2/8.
     const s = createRace('sunset-coast', false, 303);
     s.phase = 'racing';
     const me = playerOf(s);
-    me.dist = s.track.length * 2 + s.track.length * 0.585;
-    me.x = -0.4; me.speed = MAX_SPEED * 0.95; me.lap = 3;
-    s.player.chain = 1; s.player.chainTimer = 2.0;
+    me.dist = s.track.length * 2 + s.track.length * 0.62;
+    me.x = -0.75; me.speed = MAX_SPEED * 0.95; me.lap = 3;
     placeRivals(s, [[4600, 0.42], [-4200, -0.35], [-8600, 0.3], [-13000, -0.1], [-17800, 0.45], [-22800, -0.42], [-28200, 0.05]]);
-    driveScripted(s, 1.0, -0.4, true); // second linked drift -> banana preview
+    driveScripted(s, 1.0, -0.75, true); // outside drift -> SHIELD Flame preview
     me.item = null; // ignore any box picked up while staging
-    releaseDrift(s);                    // locks BANANA, burst fires
-    // Leader close enough that the shield bubble reads instantly, offset
-    // right above the card fan; their banana sits big in the left
-    // foreground, in the player's path. Player stays left so the cards
-    // sit clear on the right, consistent with the cover.
-    placeRivals(s, [[1420, 0.24], [-4500, -0.35], [-8900, 0.3], [-13400, -0.1], [-18200, 0.45], [-23200, -0.42], [-28600, 0.05]]);
+    // Leader close enough that the solid shield reads instantly, offset
+    // right above the card fan; banana big in the left foreground, in
+    // the player's path. Player stays left so cards sit clear right.
+    placeRivals(s, [[1420, 0.28], [-4500, -0.35], [-8900, 0.3], [-13400, -0.1], [-18200, 0.45], [-23200, -0.42], [-28600, 0.05]]);
     const leader = s.racers[1];
     leader.shield = 6;
-    s.bananas.push({ dist: me.dist + 1100, x: -1.02, ttl: 22, owner: leader.id, armed: 0 });
+    s.bananas.push({ dist: me.dist + 900, x: -1.18, ttl: 22, owner: leader.id, armed: 0 });
     me.lap = 3; s.time = 56.8;
     state = s; screen = 'race';
   } else if (n === 4) {
-    // Finish: results in-world, player 2nd.
+    // Finish: results in-world, player WINs — the last-straight overtake
+    // completes the arc (P3 cover -> P2 shot 3 -> P1 here). Snapshot is
+    // the moment the player crosses (1:02.8); Pudding is still out and
+    // projects to 1:03.1 at race pace, the other six project to the
+    // same absolute times as the v2 table (1:06.0 .. 1:09.3) via the
+    // results screen's own projection, so the column stays one format.
     const s = createRace('sunset-coast', false, 404);
     s.phase = 'finished';
     const me = playerOf(s);
     me.dist = s.track.length * 3 + 3400;
     me.x = 0.1; me.speed = MAX_SPEED * 0.55; me.lap = 3;
-    me.finished = true; me.finishTime = 65.4;
-    placeRivals(s, [[5600, -0.3], [-9200, 0.4], [-15800, -0.35], [-22400, 0.15], [-29200, -0.45], [-36200, 0.35], [-43400, -0.1]]);
-    const winner = s.racers[1];
-    winner.finished = true; winner.finishTime = 63.1; winner.lap = 3;
-    s.time = 65.4;
+    me.finished = true; me.finishTime = 62.8;
+    placeRivals(s, [[-6505, -0.3], [-36520, 0.4], [-42730, -0.35], [-48940, 0.15], [-56185, -0.45], [-63430, 0.35], [-70675, -0.1]]);
+    s.time = 62.8;
     state = s; screen = 'results';
   }
 }
 
 const shot = parseInt(params.get('shot') || '0', 10);
-if (shot >= 1 && shot <= 4) setupShot(shot);
+if (shot >= 1 && shot <= 4) setupShot(shot, params.get('cover') === 'banana' ? 'banana' : 'boost');
 else if (params.has('layout')) newRace(clampLayout(parseInt(params.get('layout'), 10)));
 function clampLayout(i) { return Number.isFinite(i) ? Math.max(0, Math.min(LAYOUTS.length - 1, i)) : 0; }
 
