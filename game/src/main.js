@@ -109,27 +109,30 @@ function placeRivals(s, gaps) {
   }
 }
 
-function setupShot(n, coverVariant = 'boost') {
+function setupShot(n, coverVariant = 'rainbow') {
   frozen = true;
   view.animTime = 2.35;
   if (n === 1) {
-    // Cover: Sunset Coast, LAP 2/3, inside-line drift on the last bend,
-    // item-box row and finish arch ahead, two rivals in view offset so
-    // neither hides the boxes or the FINISH banner, 3/8. Two states on
-    // the identical layout skeleton (?shot=1&cover=banana for the other):
-    // boost = first drift of a chain, INSIDE -> BOOST Flame preview with
-    // exhaust pre-burn on the kart; banana = third linked drift, CHAIN
-    // x3 -> BANANA Flame with the peel hanging off the spoiler.
+    // Cover: Sunset Coast, LAP 2/3, drift on the last bend, item-box row
+    // and finish arch ahead, two rivals in view offset so neither hides
+    // the boxes or the FINISH banner, 3/8. Two states on the identical
+    // layout skeleton (?shot=1&cover=banana for the fallback): rainbow =
+    // fifth linked drift held to Rainbow charge, CHAIN x5 -> BANANA
+    // Rainbow with rainbow trail band and the peel on the spoiler;
+    // banana = third linked drift, CHAIN x3 -> BANANA Flame. Both are
+    // deep chains, so the focus HUD (chain >= 3) slims the cover down.
+    // The rainbow staging starts further back and drifts longer so the
+    // kart ends at the same spot the v3 cover occupied.
     const s = createRace('sunset-coast', false, 101);
     s.phase = 'racing';
     const me = playerOf(s);
-    me.dist = s.track.length * 2 - 17070;
+    const rainbow = coverVariant !== 'banana';
+    me.dist = s.track.length * 2 - (rainbow ? 27240 : 17070);
     me.x = -0.8; me.speed = MAX_SPEED * 0.94; me.lap = 2;
-    if (coverVariant === 'banana') {
-      s.player.chain = 2; s.player.chainTimer = 2.0; // two drifts already linked
-    }
+    s.player.chain = rainbow ? 4 : 2; // drifts already linked
+    s.player.chainTimer = 2.0;
     placeRivals(s, [[5200, 0.35], [2600, -0.15], [-3400, 0.4], [-7200, -0.4], [-11500, 0.1], [-16000, -0.2], [-21000, 0.45]]);
-    driveScripted(s, 1.15, -0.8, true); // Flame charge; chain x3 or x1 by variant
+    driveScripted(s, rainbow ? 2.05 : 1.15, -0.8, true); // Rainbow / Flame charge
     placeRivals(s, [[1550, 0.5], [830, -0.3], [-3600, 0.42], [-7500, -0.38], [-11800, 0.12], [-16400, -0.2], [-21400, 0.45]]);
     me.item = null; me.lap = 2; s.time = 40.9;
     state = s; screen = 'race';
@@ -183,7 +186,7 @@ function setupShot(n, coverVariant = 'boost') {
 }
 
 const shot = parseInt(params.get('shot') || '0', 10);
-if (shot >= 1 && shot <= 4) setupShot(shot, params.get('cover') === 'banana' ? 'banana' : 'boost');
+if (shot >= 1 && shot <= 4) setupShot(shot, params.get('cover') === 'banana' ? 'banana' : 'rainbow');
 else if (params.has('layout')) newRace(clampLayout(parseInt(params.get('layout'), 10)));
 function clampLayout(i) { return Number.isFinite(i) ? Math.max(0, Math.min(LAYOUTS.length - 1, i)) : 0; }
 

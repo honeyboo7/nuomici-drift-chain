@@ -570,9 +570,9 @@ function drawKart(ctx, x, y, u, racer, opts) {
     const pulse = 1 + Math.sin(animTime * 6) * 0.015;
     ctx.fillStyle = 'rgba(110,220,255,0.07)';
     ctx.beginPath(); ctx.ellipse(0, -560 * u, 624 * u * pulse, 588 * u * pulse, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(140,232,255,0.92)';
-    ctx.lineWidth = Math.max(2, 27 * u);
-    ctx.setLineDash([38 * u, 30 * u]);
+    ctx.strokeStyle = 'rgba(140,232,255,0.98)';
+    ctx.lineWidth = Math.max(2, 33 * u);
+    ctx.setLineDash([42 * u, 28 * u]);
     ctx.lineDashOffset = -animTime * 130 * u;
     ctx.beginPath(); ctx.ellipse(0, -560 * u, 624 * u * pulse, 588 * u * pulse, 0, -2.75, 2.45); ctx.stroke();
     ctx.setLineDash([]);
@@ -650,30 +650,61 @@ function drawArch(ctx, cx, roadHalfPx, baseY, u, pal, animTime) {
 // Layered drift-trail ribbons behind the player kart, coloured by drift
 // tier; a linked chain (x2+) adds a second ribbon in the banana yellow so
 // the cover reads cause -> effect: chain trail in, banana preview out.
-function drawChainDriftTrail(ctx, px, py, preview, chain, driftDir) {
+// Rainbow tier swaps the single tier colour for a striped rainbow band —
+// the only place rainbow appears; sky, sea and road keep the track
+// palette, so the band reads as a local highlight, not environment colour.
+const RAINBOW_BAND = ['#ff5a5a', '#ff9f2e', '#ffe14d', '#7bc96f', '#54d8ff', '#b388ff'];
+function drawChainDriftTrail(ctx, px, py, preview, chain, driftDir, animTime = 0) {
   const tierColor = TIERS[preview.tier - 1].color;
   ctx.lineCap = 'round';
   for (const side of [-1, 1]) {
-    const layers = [
-      { width: 46, alpha: 0.20, color: tierColor, spread: 0 },
-      { width: 28, alpha: 0.42, color: tierColor, spread: 16 },
-      { width: 12, alpha: 0.85, color: '#fff6e8', spread: 30 },
-    ];
-    if (chain >= 2) layers.splice(1, 0, { width: 38, alpha: 0.40, color: ITEMS.banana.color, spread: 8 });
+    let layers;
+    if (preview.tier === 3) {
+      // Six slim stripes side by side form one band per wheel; alphas
+      // stay moderate so the sunset road shows through and it does not
+      // turn into a solid neon slab.
+      layers = RAINBOW_BAND.map((color, i) => ({
+        width: 18, alpha: 0.74, color, spread: i * 15,
+      }));
+      layers.push({ width: 8, alpha: 0.85, color: '#fff6e8', spread: 90 });
+    } else {
+      layers = [
+        { width: 46, alpha: 0.20, color: tierColor, spread: 0 },
+        { width: 28, alpha: 0.42, color: tierColor, spread: 16 },
+        { width: 12, alpha: 0.85, color: '#fff6e8', spread: 30 },
+      ];
+      if (chain >= 2) layers.splice(1, 0, { width: 38, alpha: 0.40, color: ITEMS.banana.color, spread: 8 });
+    }
     for (const layer of layers) {
       ctx.strokeStyle = layer.color;
       ctx.globalAlpha = layer.alpha;
       ctx.lineWidth = layer.width;
       ctx.beginPath();
-      ctx.moveTo(px + side * (150 + layer.spread), py - 42);
+      ctx.moveTo(px + side * (150 + layer.spread), py - 52);
       ctx.quadraticCurveTo(
-        px + side * (225 + layer.spread) - driftDir * 70, py - 2,
-        px + side * (300 + layer.spread) - driftDir * 150, py + 40,
+        px + side * (225 + layer.spread) - driftDir * 70, py - 16,
+        px + side * (300 + layer.spread) - driftDir * 150, py + 14,
       );
       ctx.stroke();
     }
   }
   ctx.globalAlpha = 1;
+  // Rainbow pre-burst: coloured sparks just rising behind the rear
+  // wheels, contained above the trail so nothing clips the frame edge.
+  if (preview.tier === 3) {
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 ? 1 : -1;
+      const rise = (hash(i * 17) + animTime * 0.55) % 1;
+      const sx = px + side * (150 + hash(i * 7) * 200) - driftDir * rise * 90;
+      const sy = py - 30 - rise * 105;
+      ctx.globalAlpha = 0.95 * (1 - rise * 0.7);
+      ctx.fillStyle = RAINBOW_BAND[i % RAINBOW_BAND.length];
+      ctx.beginPath();
+      ctx.arc(sx, sy, 4.2 + hash(i * 3) * 4.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 export function renderScene(ctx, state, view) {
@@ -876,9 +907,15 @@ export function renderScene(ctx, state, view) {
   const preview = previewItem(state);
   const bounce = Math.abs(me.speed) > 100 ? Math.sin(animTime * 26) * 2.2 * (me.speed / MAX_SPEED) : 0;
   const shake = p.offroad && me.speed > 2000 ? Math.sin(animTime * 47) * 3 : 0;
-  let px = W / 2 + me.x * 225 + p.steerVisual * 18;
-  let py = H - 30 + bounce + shake;
-  let pu = 0.355; // kart ~430px wide incl. wheels: at least a third of frame
+  // Deep-chain focus: from chain x3 the camera eases back a touch and
+  // the kart settles lower-left at about a third of frame width, so the
+  // road depth, the trail band and the burst all stay in frame instead
+  // of the kart blocking the middle and clipping the bottom edge. The
+  // HUD slims down in the same state (see drawHUD).
+  const focus = p.drifting && p.chain >= 3;
+  let px = W / 2 + me.x * 225 + p.steerVisual * 18 - (focus ? 34 : 0);
+  let py = H - (focus ? 88 : 30) + bounce + shake;
+  let pu = focus ? 0.315 : 0.355; // focus kart ~380px wide incl. wheels
   if (pull > 0) {
     const pr = projectWorld(me.dist, me.x);
     if (pr) {
@@ -887,7 +924,7 @@ export function renderScene(ctx, state, view) {
       pu = lerp(pu, Math.max(pr.u * 1.55, 0.125), pull);
     }
   }
-  if (p.drifting && preview) drawChainDriftTrail(ctx, px, py, preview, p.chain, p.driftDir);
+  if (p.drifting && preview) drawChainDriftTrail(ctx, px, py, preview, p.chain, p.driftDir, animTime);
   drawKart(ctx, px, py, pu, me, {
     angle: p.drifting ? p.driftDir * 0.30 : p.steerVisual * 0.07,
     drift: p.drifting ? p.driftDir : 0,
@@ -1048,9 +1085,9 @@ function trackOutline(track) {
   return pts;
 }
 
-function drawMinimap(ctx, state) {
+function drawMinimap(ctx, state, y = 124) {
   const size = 128; // <=10% of frame width
-  const x = W - 22 - size, y = 124;
+  const x = W - 22 - size;
   panel(ctx, x, y, size, size, 0.72);
   const pad = 12, inner = size - pad * 2;
   const pts = trackOutline(state.track);
@@ -1075,7 +1112,16 @@ function drawMinimap(ctx, state) {
   // every racer as a dot at its real track position; YOU ringed on top
   const dot = (r) => {
     const frac = (((r.dist % state.track.length) + state.track.length) % state.track.length) / state.track.length;
-    const [qx, qy] = toPx(pts[Math.floor(frac * pts.length) % pts.length]);
+    const idx = Math.floor(frac * pts.length) % pts.length;
+    let [qx, qy] = toPx(pts[idx]);
+    // Lateral offset across the outline from the kart's real road
+    // position, so the two grid columns read as a cluster of 8 dots at
+    // the start line instead of one dot hiding the other seven.
+    const [ax, ay] = toPx(pts[(idx + 3) % pts.length]);
+    const [bx, by] = toPx(pts[(idx - 3 + pts.length) % pts.length]);
+    const tl = Math.hypot(ax - bx, ay - by) || 1;
+    qx += (-(ay - by) / tl) * r.x * 11;
+    qy += ((ax - bx) / tl) * r.x * 11;
     ctx.fillStyle = r.body;
     ctx.beginPath(); ctx.arc(qx, qy, r.player ? 7 : 5, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#fff'; ctx.lineWidth = r.player ? 2.5 : 1.2; ctx.stroke();
@@ -1089,15 +1135,37 @@ export function drawHUD(ctx, state, view) {
   const p = state.player;
   const pos = positionOf(state, me);
   ctx.textBaseline = 'alphabetic';
+  // Deep-chain focus HUD (chain x3+ while drifting): the frame sheds
+  // everything that is not the decision — no clock panel, no volume
+  // badge, no empty item slot, no RELEASE pill (that line already lives
+  // in the speed/chain panel), and the standings tower collapses to a
+  // single position/lap pill. What stays: choice cards, causality chip,
+  // speed/chain, minimap. Outside a deep chain the full HUD returns, so
+  // the badge and tower still show in ordinary racing and on the grid.
+  const focus = p.drifting && p.chain >= 3;
 
-  // top-left: live standings tower — real race order, same 8 names the
-  // results screen lists, YOU row highlighted.
-  drawStandingsTower(ctx, state, pos);
+  if (focus) {
+    const label = `P${pos} · LAP ${Math.min(me.lap, LAPS)}/${LAPS}`;
+    ctx.font = '900 24px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(16,12,30,0.78)';
+    rr(ctx, 22, 20, tw + 40, 48, 24); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,217,232,0.55)'; ctx.lineWidth = 2;
+    rr(ctx, 22, 20, tw + 40, 48, 24); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, 42, 45);
+    ctx.textBaseline = 'alphabetic';
+  } else {
+    // top-left: live standings tower — real race order, same 8 names the
+    // results screen lists, YOU row highlighted.
+    drawStandingsTower(ctx, state, pos);
 
-  // top-centre: true-volume badge strip
-  drawVolumeBadge(ctx, W / 2, 20);
+    // top-centre: true-volume badge strip
+    drawVolumeBadge(ctx, W / 2, 20);
+  }
 
   // top-right: race clock + progress bar with every racer as a dot
+  if (!focus) {
   panel(ctx, W - 342, 20, 320, 92);
   ctx.fillStyle = '#ffd9e8'; ctx.font = '800 16px system-ui, sans-serif'; ctx.textAlign = 'left';
   ctx.fillText('TIME', W - 322, 48);
@@ -1118,9 +1186,11 @@ export function drawHUD(ctx, state, view) {
     ctx.beginPath(); ctx.arc(barX + frac * barW, barY + 6, r.player ? 9 : 6.5, 0, Math.PI * 2); ctx.fill();
     if (r.player) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.stroke(); }
   }
+  }
 
-  // top-right under the clock: track minimap with live racer dots
-  drawMinimap(ctx, state);
+  // top-right: track minimap with live racer dots (slides up into the
+  // clock's corner while the focus HUD has the clock hidden)
+  drawMinimap(ctx, state, focus ? 20 : 124);
 
   // bottom-left: speed + chain counter with decay bar (state -> consequence)
   panel(ctx, 22, H - 150, 248, 128);
@@ -1149,7 +1219,7 @@ export function drawHUD(ctx, state, view) {
   }
 
   // bottom-right: numbered decision-card fan + item slot
-  drawCardFan(ctx, state, view);
+  drawCardFan(ctx, state, view, focus);
 
   // centre flashes: countdown / GO / notes
   if (state.phase === 'countdown') {
@@ -1185,7 +1255,7 @@ export function drawHUD(ctx, state, view) {
   }
 }
 
-function drawCardFan(ctx, state, view) {
+function drawCardFan(ctx, state, view, focus = false) {
   const me = playerOf(state);
   const p = state.player;
   const preview = previewItem(state);
@@ -1193,7 +1263,10 @@ function drawCardFan(ctx, state, view) {
   const totalW = cardW * 3 + gap * 2;
   const x0 = W - totalW - 24, y0 = H - cardH - 20;
 
-  // Label on a dark pill so it stays readable over karts / road behind it.
+  // Label on a dark pill so it stays readable over karts / road behind
+  // it. In deep-chain focus the pill goes: "release to lock BANANA" is
+  // already the speed/chain panel's bottom line, so the pill is a repeat.
+  if (!focus) {
   const fanLabel = p.drifting ? 'RELEASE DRIFT TO LOCK' : 'YOUR DRIFT LINE PICKS YOUR ITEM';
   ctx.font = '800 17px system-ui, sans-serif'; ctx.textAlign = 'right';
   const labelW = ctx.measureText(fanLabel).width;
@@ -1203,11 +1276,14 @@ function drawCardFan(ctx, state, view) {
   rr(ctx, W - 26 - labelW - 16, y0 - 76, labelW + 32, 36, 18); ctx.stroke();
   ctx.fillStyle = '#fff';
   ctx.fillText(fanLabel, W - 26, y0 - 51);
+  }
 
   // Item slot: same width as the speed panel below it, label and the
   // press-E hint stacked inside so they can never overlap each other.
+  // In deep-chain focus an EMPTY slot is hidden (zero information); a
+  // held item still shows, since locking into a full slot matters.
   const slotX = 22, slotY = H - 150 - 108, slotW = 248, slotH = 96;
-  panel(ctx, slotX, slotY, slotW, slotH, 0.72);
+  if (!focus || me.item) panel(ctx, slotX, slotY, slotW, slotH, 0.72);
   if (me.item) {
     const item = ITEMS[me.item.type];
     ctx.textAlign = 'left';
@@ -1218,7 +1294,7 @@ function drawCardFan(ctx, state, view) {
     ctx.fillText(`${item.label} · ${TIERS[me.item.tier - 1].name}`, slotX + 78, slotY + 42);
     ctx.font = '700 15px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.72)';
     ctx.fillText('press E to use', slotX + 78, slotY + 68);
-  } else {
+  } else if (!focus) {
     ctx.textAlign = 'left';
     ctx.font = '800 16px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.fillText('ITEM', slotX + 18, slotY + 40);
