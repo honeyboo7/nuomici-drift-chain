@@ -47,7 +47,7 @@ export const ITEMS = {
 export const DRIFT_CARDS = [
   { n: 1, line: 'INSIDE',  item: 'boost',  hint: 'hug the apex' },
   { n: 2, line: 'OUTSIDE', item: 'shield', hint: 'ride the wide line' },
-  { n: 3, line: 'CHAIN x2', item: 'banana', hint: 'link 2+ drifts' },
+  { n: 3, line: 'CHAIN 2+', item: 'banana', hint: 'link 2+ drifts' },
 ];
 
 export const RACERS = [
@@ -76,7 +76,7 @@ export const TRACKS = [
       rumbleA: '#f4f1ea', rumbleB: '#e5484d',
       lane: '#ffe9c9', fog: '#f2a56b',
     },
-    decor: ['palm', 'rock', 'palm', 'palm', 'rock', 'sign'],
+    decor: ['palm', 'grandstand', 'rock', 'banner', 'palm', 'sign', 'palm', 'rock'],
     sections: [
       [25, 25, 25, 0, 0],
       [30, 30, 30, 2, 600],
@@ -104,7 +104,7 @@ export const TRACKS = [
       rumbleA: '#ffd166', rumbleB: '#7a2a8c',
       lane: '#9be7ff', fog: '#3a2a6e',
     },
-    decor: ['lantern', 'stall', 'lantern', 'neon', 'stall'],
+    decor: ['lantern', 'stall', 'banner', 'neon', 'stall', 'lantern', 'banner'],
     sections: [
       [20, 20, 20, 0, 0],
       [25, 25, 25, -4, 400],

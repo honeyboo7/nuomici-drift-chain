@@ -90,8 +90,8 @@ export function buildTrack(trackId, reverse = false) {
   const rng = mulberry32(reverse ? 977 : 331);
   let decorN = 0;
   segs.forEach((seg, i) => {
-    if (i % 4 === 1) seg.sprites.push({ type: def.decor[decorN++ % def.decor.length], side: -1, off: 1.5 + rng() * 0.65 });
-    if (i % 4 === 3) seg.sprites.push({ type: def.decor[decorN++ % def.decor.length], side: 1, off: 1.5 + rng() * 0.65 });
+    if (i % 3 === 1) seg.sprites.push({ type: def.decor[decorN++ % def.decor.length], side: -1, off: 1.5 + rng() * 0.65 });
+    if (i % 3 === 2) seg.sprites.push({ type: def.decor[decorN++ % def.decor.length], side: 1, off: 1.5 + rng() * 0.65 });
   });
   // A row just past the start line (visible from the grid, narrow so all
   // three cubes show between the grid columns) and one just before it

@@ -124,7 +124,7 @@ function setupShot(n) {
     s.player.chain = 2; s.player.chainTimer = 2.0; // two drifts already linked
     placeRivals(s, [[5200, 0.35], [2600, -0.15], [-3400, 0.4], [-7200, -0.4], [-11500, 0.1], [-16000, -0.2], [-21000, 0.45]]);
     driveScripted(s, 1.15, -0.8, true); // third linked drift -> CHAIN x3, Flame charge
-    placeRivals(s, [[1900, 0.42], [1050, -0.18], [-3600, 0.42], [-7500, -0.38], [-11800, 0.12], [-16400, -0.2], [-21400, 0.45]]);
+    placeRivals(s, [[1550, 0.5], [830, -0.3], [-3600, 0.42], [-7500, -0.38], [-11800, 0.12], [-16400, -0.2], [-21400, 0.45]]);
     me.item = null; me.lap = 2; s.time = 40.9;
     state = s; screen = 'race';
   } else if (n === 2) {
@@ -149,7 +149,7 @@ function setupShot(n) {
     // right above the card fan; their banana sits big in the left
     // foreground, in the player's path. Player stays left so the cards
     // sit clear on the right, consistent with the cover.
-    placeRivals(s, [[1600, 0.28], [-4500, -0.35], [-8900, 0.3], [-13400, -0.1], [-18200, 0.45], [-23200, -0.42], [-28600, 0.05]]);
+    placeRivals(s, [[1420, 0.24], [-4500, -0.35], [-8900, 0.3], [-13400, -0.1], [-18200, 0.45], [-23200, -0.42], [-28600, 0.05]]);
     const leader = s.racers[1];
     leader.shield = 6;
     s.bananas.push({ dist: me.dist + 1100, x: -1.02, ttl: 22, owner: leader.id, armed: 0 });
