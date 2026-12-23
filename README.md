@@ -11,7 +11,7 @@ reads SHIELD; link two or more drifts into a chain and the chain overrides
 your line — you lock a BANANA instead. Release the drift to lock the
 previewed item and fire a burst that scales with your drift tier and chain
 length. Three numbered cards on the HUD always show the choice you are
-making: 1 INSIDE → BOOST, 2 OUTSIDE → SHIELD, 3 CHAIN x2 → BANANA, with
+making: 1 INSIDE → BOOST, 2 OUTSIDE → SHIELD, 3 CHAIN 2+ → BANANA, with
 the card that will actually lock enlarged and marked ACTIVE.
 
 2 tracks (Sunset Coast, Neon Night Market) × forward/reverse = 4 layouts ·
